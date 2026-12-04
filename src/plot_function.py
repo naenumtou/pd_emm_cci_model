@@ -213,9 +213,11 @@ def plot_cluster_timeseries(
         - This function will be called in the src.regression_model in multivariate_selection().
     """
     
+    n_rows = int(np.ceil(result["Cluster"].nunique() / 3)) #Dynamic rows for any number of clusters
     fig, axs = plt.subplots(
-        int(result["Cluster"].max() / 3), 3, figsize = (20, 8),
-        sharex = True, sharey = True
+        n_rows, 3, figsize = (20, 8 / 3 * n_rows),
+        sharex = True, sharey = True,
+        squeeze = False
     )
     axs = axs.ravel()
     fig.suptitle("Multivariate analysis\n(Variables clustering)")

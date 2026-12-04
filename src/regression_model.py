@@ -419,7 +419,7 @@ def single_regression(
 
     # Sign of MEV(s)
     sign_map = sign.set_index(mev_col)[sign_col].to_dict()
-    sign_mev = sign[sign_col].values
+    sign_mev = X.columns.map(sign_map).to_numpy(dtype = float) #Matched by MEV name, not by position
     
     # Selection
     passed = (p_values < p_threshold) & (r2 >= r2_threshold) & ((sign_mev == 0) | (coff / sign_mev > 0))
@@ -682,7 +682,7 @@ def run_fwl_model(
                                                 3) model_method = "CCI" --> CCI vs predicted CCI.
         config_threhold (dict)                  : The pre-set threshold for model misspecification.
         std_params (pd.DataFrame, optional)     : The data table contained standardisation parameters.
-            `                                   If None, the model_method must be "Logit" or "CCI".
+                                                If None, the model_method must be "Logit" or "CCI".
 
     Returns:
         str             : The model name.
@@ -897,7 +897,9 @@ def select_models(
         - N/A.
     """
 
-    good_models = df.loc[mask, "model_name"].unique()
+    # A model is passed only if all of its rows (variables) are passed
+    all_passed = mask.groupby(df["model_name"]).transform("all")
+    good_models = df.loc[all_passed, "model_name"].unique()
     
     return (
         df[df["model_name"].isin(good_models)]

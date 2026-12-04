@@ -407,7 +407,8 @@ def find_cci(
     del1_col: str,
     del12_col: str,
     const_cci: Callable = constraint_std,
-    const_rho: Callable = constraint_corr
+    const_rho: Callable = constraint_corr,
+    seed: int = 42
 ) -> OptimizeResult:
     
     """
@@ -424,6 +425,7 @@ def find_cci(
         del12_col (str)                 : Performance column name.
         const_cci (Callable             : Constraint function for CCI.
         const_rho (Callable             : Constraint function for Rho.
+        seed (int)                      : Random seed of the initial CCI for reproducible results. Default = 42.
 
     Returns:
         OptimizeResult: The optimization object contained CCI and Rho.
@@ -432,10 +434,11 @@ def find_cci(
         - N/A.
     """
 
-    # Initial CCI --> random
+    # Initial CCI --> random with fixed seed (Reproducible)
+    rng = np.random.default_rng(seed)
     init0 = np.hstack(
         (
-            np.random.randn(df[date_col].nunique()),
+            rng.standard_normal(df[date_col].nunique()),
             0.0001
         )
     )
