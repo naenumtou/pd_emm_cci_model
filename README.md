@@ -102,10 +102,10 @@ The forward-looking model processes are finding the relationship between Credit 
 The model back-testing of actual CCI and predicted CCI from the regression model have been displayed in the following section. The visualisation of model back-testing in the following:
 
 <p align="center">
-<img width="989" height="593" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="https://github.com/user-attachments/assets/e64e6d97-cafc-4de5-b31e-9d8a16c284c7" />
+<img width="1000" height="600" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/fwl_backtest.png" />
 </p>
 
-> Note: It is a ramdom selection model. No expert input in this model.
+> Note: MODEL_540 is selected from the candidate models for illustration. No expert input in this model.
 
 ### 3. Lifetime Model
 **Conditional PIT Matrix:** For each forecast horizon $h$ and scenario, the TTC matrix is shifted using the forecast $\hat{Z}_{t+h}$ to produce a period-specific PiT migration matrix by the formula below:
@@ -123,7 +123,7 @@ $$\mathbf{P}(h) = \prod_{t=1}^{h} \mathbf{P}_t^{\text{PiT}}$$
 The last column of $\mathbf{P}(h)$ gives the cumulative PD per grade at horizon $h$, directly applicable to IFRS 9 Stage 1 (12-month) and Stage 2 (lifetime) ECL Calculation.
 
 <p align="center">
-<img width="989" height="592" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="https://github.com/user-attachments/assets/0e73d859-3076-4e15-87a3-126ee729ba1e" />
+<img width="990" height="593" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/lifetime_pd_term_structure.png" />
 </p>
 
 ## License
