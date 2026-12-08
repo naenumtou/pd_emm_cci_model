@@ -283,11 +283,9 @@ def fitted_cdf(
 # CCI
 def credit_cycle_index(
     x: np.ndarray,
-    df: pd.DataFrame,
-    average_matrix: pd.DataFrame,
-    date_col: str,
-    del1_col: str,
-    del12_col: str
+    upper_: np.ndarray,
+    monthly_: np.ndarray,
+    obs_: np.ndarray
 ) -> float:
     
     """
@@ -313,28 +311,22 @@ def credit_cycle_index(
         x (np.ndarray)                  : n-periods of random generated numbers.
                                         The first n positions are random generated CCI by monthly basis.
                                         The last position is random generated Rho.
-        df (pd.DataFrame)               : Input data table as the long format, counted observation.
-        average_matrix (pd.DataFrame)   : Input of average migration matrix for upper array computation.
-        date_col (str)                  : Period column name.
-        del1_col (str)                  : Initial observation column name.
-        del12_col (str)                 : Performance column name.
+        upper_ (np.ndarray)             : Upper threshold of average migration matrix (n - 1, n) shape.
+        monthly_ (np.ndarray)           : Observed monthly migration matrix (m, n - 1, n) shape.
+        obs_ (np.ndarray)               : Monthly observations count (m, n - 1) shape.
 
     Returns:
         float: The sum of squared error between fitted migration matrix and observed migration matrix.
 
     Notes:
-        - N/A.
+        - The inputs are precomputed once in find_cci() because this function
+          is called on every optimizer evaluation.
     """
 
     # Parameters
     eps = 1e-12 #Avoid division by zero
     rho = x[-1] #Set the rho at last position
 
-    # Data
-    upper_ = upper_threshold(average_matrix)
-    monthly_ = _monthly_matrix(df, date_col, del1_col, del12_col)
-    obs_ = _obs_array(df, date_col, del1_col)
-    
     # Fitting upper
     monthly_fitted = (
         upper_[None, :, :] - (np.sqrt(rho) * x[:-1, None, None]) #Without last position
@@ -434,6 +426,11 @@ def find_cci(
         - N/A.
     """
 
+    # Precompute inputs of the objective function (fixed during optimization)
+    upper_ = upper_threshold(average_matrix)
+    monthly_ = _monthly_matrix(df, date_col, del1_col, del12_col)
+    obs_ = _obs_array(df, date_col, del1_col)
+
     # Initial CCI --> random with fixed seed (Reproducible)
     rng = np.random.default_rng(seed)
     init0 = np.hstack(
@@ -456,7 +453,7 @@ def find_cci(
     result = minimize(
         fun = credit_cycle_index,
         x0 = init0,
-        args = (df, average_matrix, date_col, del1_col, del12_col),
+        args = (upper_, monthly_, obs_),
         method  = "SLSQP",
         constraints = constraints,
         bounds = bounds,
