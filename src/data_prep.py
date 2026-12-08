@@ -55,7 +55,7 @@ def ever_default(
         id_col (str)        : Primary key.
         period_col (str)    : Period key for sorting.
         default_col (str)   : Default column that target for modeling.
-        default_flag (int)  : Default value that target for modeling.
+        default_flag (int)  : Default value that target for modeling (equal to this value is default).
         n_lags (int)        : Defined n-lags for ever default creation.
 
     Returns:
@@ -63,8 +63,11 @@ def ever_default(
                       and ever default flag appended.
 
     Notes:
-        - Using the worst status both of good or bas observataion assumption
+        - Using the worst status both of good or bad observation assumption
           for migration matrix creation.
+        - Accounts with less than n_lags months of forward data are filled
+          with their latest observed status (forward-fill) before the worst
+          status is taken.
     """
 
     print("=== Processing ===\n[Sort, Forward performance windows and Ever default]")
@@ -80,8 +83,12 @@ def ever_default(
     df = df.assign(**shifted)
 
     # Ever default flag
+    # Incomplete windows (account ends within n_lags months) are forward-filled
+    # with the latest observed status before taking the worst status.
+    # The first forward column is never filled: rows without a next month stay NaN.
     cols = _lag_cols(default_col, n_lags)
-    window = df[cols]
+    window = df[cols].astype(np.float32).ffill(axis = 1).astype(np.float16) #ffill does not support float16
+    df[cols] = window
     df[f"del_ever_{n_lags}"] = np.where(
         window.eq(default_flag).any(axis = 1) | df[default_col].eq(default_flag),
         default_flag,
@@ -95,7 +102,7 @@ def count_migration(
     period_col: pd.Series,
     del1_col: pd.Series,
     del12_col: pd.Series
-) -> None:
+) -> pd.DataFrame:
 
     """
     Migration count.
@@ -109,21 +116,20 @@ def count_migration(
         del12_col (pd.Series)     : Performance period.
 
     Returns:
-        Parquet file: Storaged file as .parquet format in '../data/processed'.
+        pd.DataFrame: Count of transactions by date, initial and performance status.
 
     Notes:
         - This is a input for further CCI Modeling steps.
+        - Exporting the output is done in the notebook.
     """
 
     print("=== Processing ===\n[Migration count]")
-    
-    filename = "migration_count"
 
     df = pd.DataFrame(
         {
             "date": period_col,
             "del": del1_col,
-            'del12': del12_col
+            "del12": del12_col
         }
     )
     df["date"] = pd.to_datetime(df["date"])
@@ -135,9 +141,5 @@ def count_migration(
     }
 
     migrate = df.groupby(["date", "del", "del12"], as_index = False).agg(**agg)
-    migrate.to_parquet(
-        f"../data/processed/{filename}.parquet",
-        engine = 'pyarrow'
-        )
 
-    return print(f"[INFO]: Export - '..data/processed/{filename}.parquet'")
+    return migrate
