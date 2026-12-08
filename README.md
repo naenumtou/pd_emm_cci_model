@@ -37,7 +37,7 @@ pd_emm_cci_model/
 │   ├── 01_data_preparation.ipynb
 │   ├── 02_credit_cycle_index.ipynb
 │   ├── 03_fwl_model.ipynb
-│   └── 04_markov_liftetime.ipynb
+│   └── 04_markov_lifetime.ipynb
 ├── src/
 │   ├── data_prep.py
 │   ├── migration_matrix_cci.py

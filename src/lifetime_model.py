@@ -31,11 +31,11 @@ def matrix_lifetime(
 
         Mean Reversion: Because macroeconomic forecasts (e.g., GDP, unemployment)
         become unreliable after 3 to 5 years, the adjusted matrices are typically
-        forced to revert to historical, long-term averages in later periodsใ
+        forced to revert to historical, long-term averages in later periods.
 
     Args:
         avg_matrix (pd.DataFrame)   : Average matrix.
-        pred_matrix (np.ndarray)    : Perdicted matrix.
+        pred_matrix (np.ndarray)    : Predicted matrix.
         years (int)                 : Years for lifetime PD Creation.
         mean_reversion (bool)       : Option for year beyond prediction. Either using latest migration or average migration.
 
