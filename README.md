@@ -1,6 +1,6 @@
 # IFRS 9 PD Models Framework via Empirical Migration Matrix and Credit Cycle Index Approach 
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&style=for-the-badge)
+![Python](https://img.shields.io/badge/Python-3.12%2B-blue?logo=python&style=for-the-badge)
 ![Pandas](https://img.shields.io/badge/pandas-Data%20Analysis-purple?logo=pandas&style=for-the-badge)
 ![NumPy](https://img.shields.io/badge/NumPy-Numerical-green?logo=numpy&style=for-the-badge)
 ![SciPy](https://img.shields.io/badge/SciPy-Scientific%20Computing-blue?logo=scipy&style=for-the-badge)
@@ -29,6 +29,8 @@ The resulting PD Term structures can be directly used in Stage 1 and Stage 2 ECL
 ## Project Structure
 ```
 pd_emm_cci_model/
+├── .devcontainer/
+│   └── devcontainer.json                         #Codespaces / Dev Container setup
 ├── model/                                        #Trained model and parameters (pkl.)
 │   ├── rho.pkl
 │   ├── fwl_model.pkl
@@ -39,7 +41,7 @@ pd_emm_cci_model/
 │   ├── 03_fwl_model.ipynb
 │   └── 04_markov_lifetime.ipynb
 ├── src/
-│   ├── data_io.py                                #Read / write loan-level data on Cloudflare R2
+│   ├── data_io.py                                #R2 connection, load_data() and save_data()
 │   ├── data_prep.py
 │   ├── migration_matrix_cci.py
 │   ├── regression_model.py
@@ -55,21 +57,32 @@ pd_emm_cci_model/
 │   │   └── mev_sign_transformed.parquet
 │   └── raw/
 │       └── mev_data.csv
-├── images/
+├── images/                                        #Figures exported from notebooks
 │   ├── fwl_backtest.png
 │   └── lifetime_pd_term_structure.png
+├── CLAUDE.md                                      #Data storage guidelines
+├── LICENSE
 ├── requirements.txt
 └── README.md
 ```
 
-Loan-level data is not stored in this repository. It is read from and written to the Cloudflare R2 bucket `ds-data` through `src/data_io.py`:
-- Input: `processed/behaviour_score/` (monthly loan-level transactions with delinquency bucket)
-- Output: `processed/emm_matrix_train/` (development sample with forward performance windows, from `01_data_preparation`)
+## Data Storage
+Row-level datasets are not stored in this repository. They are kept in the Cloudflare R2 bucket `ds-data` and read and written only through `src/data_io.py` (`get_connection()`, `load_data()` and `save_data()`). Credentials are provided as Codespaces secrets (`R2_ACCOUNT_ID`, `R2_KEY_ID`, `R2_SECRET`).
+
+<div align="center">
+
+| R2 dataset | Description | Written by | Read by |
+|---|---|:---:|:---:|
+| `processed/behaviour_score` | Monthly loan-level transactions with delinquency bucket (`del`) | Shared dataset (outside this repo) | `01_data_preparation` |
+| `processed/emm_matrix_train` | Development sample with forward performance windows | `01_data_preparation` | `02_credit_cycle_index` |
+
+</div>
+
+Small aggregated outputs (e.g. `migration_count.parquet`, `average_matrix.parquet`, `monthly_cci.parquet`) are saved under `data/processed/` and tracked by git.
 
 ## Project Details
 ### 0. Model Segmentation
 ### 1. Unbiased Model
-
 
 #### 1.1 Empirical Migration Matrix (TTC)
 <p align="center">
