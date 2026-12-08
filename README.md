@@ -9,60 +9,66 @@
 ![Seaborn](https://img.shields.io/badge/Seaborn-Visualization-3775a9?style=for-the-badge&logo=plotly&logoColor=white)
 ![MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 
-This repository implements a **migration matrix-based Probability of Default (PD)** model aligned with IFRS 9 Expected Credit Loss (ECL) requirements. The model estimates an **Empirical Migration Matrix (EMM)** from historical loan-level data and applies a **Credit Cycle Index (CCI)** that derived from the Vasicek (1987) single factor framework to condition the Through-the-Cycle (TTC) matrix into a Point-in-Time (PiT) matrix under multiple macroeconomic scenarios. The resulting **PD term structures** are suitable for Stage 1, Stage 2, and lifetime ECL calculation.
+This repository implements a **migration matrix-based Probability of Default (PD)** model aligned with IFRS 9 Expected Credit Loss (ECL) requirements. The model estimates an **Empirical Migration Matrix (EMM)** from historical loan-level data and applies a **Credit Cycle Index (CCI)** derived from the Vasicek (1987) single factor framework to condition the Through-the-Cycle (TTC) matrix into a Point-in-Time (PiT) matrix using forecast macroeconomic variables. The resulting **PD term structures** are suitable for Stage 1, Stage 2, and lifetime ECL calculation.
 
 <p align="center">
 <img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="https://github.com/user-attachments/assets/20c9f374-a844-45a5-ba3e-8e9f30ed4ed1" />
 </p>
 
 ## Overview
-his project implements an **EMM CCI PD Model** designed to support IFRS 9 ECL calculation. The model estimates a TTC migration matrix from observed loan grade transitions, extracts a time series of Credit Cycle Index (Z-Score, Z-Index) that summarises the systematic credit environment at each period, and links it to macroeconomic variables to generate the forward-looking PiT migration matrices and cumulative PD Term structures.
+This project implements an **EMM CCI PD Model** designed to support IFRS 9 ECL calculation. The model estimates a TTC migration matrix from observed loan grade transitions, extracts a time series of Credit Cycle Index (Z-Score, Z-Index) that summarises the systematic credit environment at each period, and links it to macroeconomic variables to generate the forward-looking PiT migration matrices and cumulative PD Term structures.
 
 The implementation emphasises:
 - Transparent, auditable migration matrix construction suitable for model governance
-- Closed-form and optimisation-based CCI Estimation
+- Optimisation-based joint estimation of the CCI and asset correlation ($\rho$)
 - Vectorised numerical computation for efficiency and scalability
-- Flexible scenario conditioning across baseline, adverse, and severe paths
+- Forward-looking conditioning of the TTC matrix through a macroeconomic regression model of the CCI
 
 The resulting PD Term structures can be directly used in Stage 1 and Stage 2 ECL Calculation. The project is intended to serve as a practical reference implementation for credit risk practitioners, model developers, and validators. All calculations are made explicit, facilitating validation, backtesting, and model explainability.
 
 ## Project Structure
 ```
 pd_emm_cci_model/
-├── model/                                        #Trainned model and parameters (pkl.)
+├── model/                                        #Trained model and parameters (pkl.)
 │   ├── rho.pkl
 │   ├── fwl_model.pkl
-│   └── lifetime_pd_term_structure.pkl  
+│   └── lifetime_pd_term_structure.pkl
 ├── notebooks/
 │   ├── 01_data_preparation.ipynb
 │   ├── 02_credit_cycle_index.ipynb
 │   ├── 03_fwl_model.ipynb
 │   └── 04_markov_lifetime.ipynb
 ├── src/
+│   ├── data_io.py                                #Read / write loan-level data on Cloudflare R2
 │   ├── data_prep.py
 │   ├── migration_matrix_cci.py
 │   ├── regression_model.py
 │   ├── lifetime_model.py
 │   ├── stats_testing.py
 │   └── plot_function.py
-├── data/          
+├── data/
 │   ├── processed/
-|   |   ├── train_data.parquet                    #Not tracked by git
-|   |   ├── migration_count.parquet
-|   |   ├── average_matrix.parquet
-|   |   ├── monthly_cci.parquet
-|   |   ├── mev_transformed.parquet
-|   |   └── mev_sign_transformed.parquet
+│   │   ├── migration_count.parquet
+│   │   ├── average_matrix.parquet
+│   │   ├── monthly_cci.parquet
+│   │   ├── mev_transformed.parquet
+│   │   └── mev_sign_transformed.parquet
 │   └── raw/
-|   |   ├── usedcar_transaction_score.parquet     #Not tracked by git
-|   └── └── mev_data.csv
+│       └── mev_data.csv
+├── images/
+│   ├── fwl_backtest.png
+│   └── lifetime_pd_term_structure.png
 ├── requirements.txt
 └── README.md
 ```
 
+Loan-level data is not stored in this repository. It is read from and written to the Cloudflare R2 bucket `ds-data` through `src/data_io.py`:
+- Input: `processed/behaviour_score/` (monthly loan-level transactions with delinquency bucket)
+- Output: `processed/emm_matrix_train/` (development sample with forward performance windows, from `01_data_preparation`)
+
 ## Project Details
 ### 0. Model Segmentation
-### 1. Unbias Model
+### 1. Unbiased Model
 
 
 #### 1.1 Empirical Migration Matrix (TTC)
@@ -89,14 +95,16 @@ $$
 \min_{z_t} \sum_j \sum_i n_{t,G} \frac{\left[P_t(i,j) - \Delta\left(x_{i+1}^j, x_i^j, z_t\right)\right]^2}{\Delta\left(x_{i+1}^j, x_i^j, z_t\right)\left[1 - \Delta\left(x_{i+1}^j, x_i^j, z_t\right)\right]}
 $$
 
-The transition probabilities are expressed as threshold crossings of a standard normal distribution (Belkin, Suchower & Forest, 1998). For each period $t$, the CCI ($Z_t$) and asset correlation ($\rho$) are jointly estimated by minimising the weighted squared error between observed and model implied migration probabilities, subject to the constraint $\text{std}(\{Z_t\}) = 1$. A simplified closed-form variant is also provided for cases where only $\rho$ optimisation is required.
+The transition probabilities are expressed as threshold crossings of a standard normal distribution (Belkin, Suchower & Forest, 1998). For each period $t$, the CCI ($Z_t$) and asset correlation ($\rho$) are jointly estimated by minimising the weighted squared error between observed and model implied migration probabilities, subject to the constraint $\text{std}(\{Z_t\}) = 1$.
 
 <p align="center">
 <img width="989" height="593" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="https://github.com/user-attachments/assets/c8359005-8fb0-4238-bdcd-cdbf3141a19c" />
 </p>
 
 ### 2. Forward-looking Model
-The forward-looking model processes are finding the relationship between Credit Cycle Index (CCI, Z-Index) with macroeconomics varialbes (MEV). The processes are similar to others ODR Model but changed the dependence variabale from ODR to CCI. In this repository is not covered the forward-looking model but it can refer to [this repository](https://github.com/naenumtou/pd_cohort_model/blob/main/README.md#2-forward-looking-model) for the forward-looking model consideration.
+The forward-looking model finds the relationship between the Credit Cycle Index (CCI, Z-Index) and macroeconomic variables (MEV). It is implemented in `03_fwl_model`: MEV transformation, univariate analysis, variable clustering, all possible combinations of up to 3 MEV(s), and multiple linear regression with model assumption testing. The process is similar to an ODR model, with the dependent variable changed from ODR to CCI. Refer to [this repository](https://github.com/naenumtou/pd_cohort_model/blob/main/README.md#2-forward-looking-model) for the details of the forward-looking model consideration.
+
+The candidate models must pass the in-sample back-testing (exceed rate) and the out-of-sample back-testing (breach rate <= 40%). The out-of-sample test uses a rolling window: the training window is fixed at half of the data and rolls forward by 1 month, and each round tests the next 12 months.
 
 #### 2.1 Model Back-testing
 The model back-testing of actual CCI and predicted CCI from the regression model have been displayed in the following section. The visualisation of model back-testing in the following:
@@ -105,10 +113,10 @@ The model back-testing of actual CCI and predicted CCI from the regression model
 <img width="1000" height="600" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/fwl_backtest.png" />
 </p>
 
-> Note: MODEL_540 is selected from the candidate models for illustration. No expert input in this model.
+> Note: MODEL_768 is selected from the candidate models as the model with the highest R-Square. No expert input in this model.
 
 ### 3. Lifetime Model
-**Conditional PIT Matrix:** For each forecast horizon $h$ and scenario, the TTC matrix is shifted using the forecast $\hat{Z}_{t+h}$ to produce a period-specific PiT migration matrix by the formula below:
+**Conditional PIT Matrix:** For each forecast year $h$, the TTC matrix is shifted using the forecast $\hat{Z}_{t+h}$ (the average of the predicted monthly CCI in that year) to produce a period-specific PiT migration matrix by the formula below:
 
 $$ P_t(i,j) = \Phi\left(\frac{x_{i+1}^j - \sqrt{\rho}\, \hat{z_t}}{\sqrt{1 - \rho}}\right) - \Phi\left(\frac{x_i^j - \sqrt{\rho}\, \hat{z_t}}{\sqrt{1 - \rho}}\right) $$
 
@@ -119,6 +127,8 @@ $$ P_t(i,j) = \Phi\left(\frac{x_{i+1}^j - \sqrt{\rho}\, \hat{z_t}}{\sqrt{1 - \rh
 The cumulative multi-periods of PD Term structures are derived by chaining:
 
 $$\mathbf{P}(h) = \prod_{t=1}^{h} \mathbf{P}_t^{\text{PiT}}$$
+
+Years beyond the forecast horizon (3 years) use the PiT matrix of the last forecast year.
 
 The last column of $\mathbf{P}(h)$ gives the cumulative PD per grade at horizon $h$, directly applicable to IFRS 9 Stage 1 (12-month) and Stage 2 (lifetime) ECL Calculation.
 
