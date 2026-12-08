@@ -140,7 +140,7 @@ def plot_univariate(
 
     Description:
         Showing the univariate analysis result by plotting R-Square against log10(p-value).
-        The red highlights of high R-Sqaure and p-value are shown the wrong intuitive sign.
+        The red highlights of high R-Square and p-value are shown the wrong intuitive sign.
 
     Args:
         df (pd.DataFrame)       : The summary table of univariate analysis.

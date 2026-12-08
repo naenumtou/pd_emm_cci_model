@@ -26,7 +26,7 @@ def _expand_sign(
 
     Description:
         To retain the original sign after applying the transformation.
-        The MEV(s) have been appiled several transformation logics but
+        The MEV(s) have been applied several transformation logics but
         the expected sign should remain the same. For example, GDP has
         negative relationship with default rate, meaning when the GDP
         increases, the default rate will decrease. This relationship is
@@ -67,7 +67,7 @@ def _categorise(
         Categories passed results for data plotting.
 
     Args:
-        row (pd.DataFrame): The data with univariate analysis result of R-Sqaure, p-value and intuitive sign.
+        row (pd.DataFrame): The data with univariate analysis result of R-Square, p-value and intuitive sign.
 
     Returns:
         str: The flagged string for categorise passed variables.
@@ -90,7 +90,7 @@ def mev_transformation(
     raw_data: pd.DataFrame,
     sign_group: pd.DataFrame,
     mev_col: str,
-    tpye_col: str
+    type_col: str
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
 
     """
@@ -99,9 +99,9 @@ def mev_transformation(
     Description:
         As part of IFRS 9 Requirement, the PD models incorporate the forward-looking information
         to derive the forward-looking provision, which includes the expected impact of
-        macroeconomic conditions. THe Macroeconomics Variables MEV(s) are the time series data
+        macroeconomic conditions. The Macroeconomics Variables MEV(s) are the time series data
         and might not have direct (linear) relationship with dependence variable. It need to 
-        consider serval formation to obtain any and addtional relationship as per:
+        consider several formation to obtain any and additional relationship as per:
             1. First transformation
                 - Year-on-Year Changed --> Rate variables use simple difference, Non-Rate variables use Percent changed.
                 - Natural logarithm --> For any np.inf or -np.inf will be forced to zero.
@@ -117,14 +117,14 @@ def mev_transformation(
         raw_data (pd.DataFrame)     : The raw un-transformed MEV(s) time series data.
         sign_group (pd.DataFrame)   : The original expected sign of MEV(s) with default rate.
         mev_col (str)               : Name of MEV Column.
-        tpye_col (str)              : Name of MEV's types Column. 
+        type_col (str)              : Name of MEV's types Column. 
 
     Returns:
         pd.DataFrame: The output of transformed MEV(s).
         pd.DataFrame: The output of expected sign with expanding equal to transformed MEV(s).
 
     Notes:
-        - N/A.
+        - Exporting the outputs is done in the notebook.
     """
     
     print("=== Processing ===\n[MEV(s) Transformation]")
@@ -138,7 +138,7 @@ def mev_transformation(
 
     # Define rate variables
     s_g = sign_group.copy()
-    rate_var = s_g[s_g[tpye_col] == 'Rate'][mev_col].tolist()
+    rate_var = s_g[s_g[type_col] == 'Rate'][mev_col].tolist()
 
     # First transform
     # YoY Changed - Rate variables --> Simple difference 
@@ -175,7 +175,7 @@ def mev_transformation(
         sign_group = s_g,
         mev_col = mev_col
     )
-    sing_LN = _expand_sign(
+    sign_LN = _expand_sign(
         cols = log.columns,
         base_func = lambda c: c.replace("_LN", ""),
         sign_group = s_g,
@@ -189,7 +189,7 @@ def mev_transformation(
     )
     # Concat first sign and group information
     first_sign_transformed = pd.concat(
-        [sign_group, sign_C, sing_LN, sign_MA],
+        [sign_group, sign_C, sign_LN, sign_MA],
         ignore_index = True,
     )
 
@@ -218,22 +218,7 @@ def mev_transformation(
         ignore_index = True,
     )
     
-    # Export
-    filename = "mev_transformed"
-    data.to_parquet(
-        f"../data/processed/{filename}.parquet",
-        engine = 'pyarrow'
-        )
-    
-    filename2 = "mev_sign_transformed"
-    final_sign_transformed.to_parquet(
-        f"../data/processed/{filename2}.parquet",
-        engine = 'pyarrow'
-        )
-
     print(f"=== Result ===\nTotal MEV(s): {data.shape[1]}")
-    print(f"[INFO]: Export - '..data/processed/{filename}.parquet'")
-    print(f"[INFO]: Export - '..data/processed/{filename2}.parquet'")
 
     return data, final_sign_transformed
 
@@ -244,7 +229,7 @@ def prepare_training_set(
     dep_col: str,
     model_method: str,
     outplot: bool = True
-) -> tuple[pd.DataFrame, pd.Series, None]:
+) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame | None, None]:
 
     """
     Independence variables and dependence variable data preparation.
@@ -255,7 +240,7 @@ def prepare_training_set(
         and CCI (Credit Cycle Index). The function is managed any missing values in
         time series by;
             1) Removed all consecutive periods of zero ODR that cannot model.
-            2) Filled with mean for any missing values in between timer series.
+            2) Filled with mean for any missing values in between time series.
         The function is also making a equal range of index for MEV(s) Data. Given the fact that
         the dependence variable range is the key consideration for regression model, the MEV(s)
         should be followed this range,
@@ -273,14 +258,16 @@ def prepare_training_set(
         outplot (bool)      : Option for output plotting.
 
     Returns:
-        pd.DataFrame    : The output of transformed MEV(s) equal range with dependence variable.
-        pd.Series       : The output of dependence variable for regression model.
-        Figure          : Showing figure from matplotlib.
+        pd.DataFrame        : The output of transformed MEV(s) equal range with dependence variable.
+        pd.Series           : The output of dependence variable for regression model.
+        pd.DataFrame | None : Standardized parameters (mean, std) for CF model. None for Logit and CCI models.
+        Figure              : Showing figure from matplotlib.
 
     Notes:
-        - The output parameters need to define either 3 or 2 depending on outplot option.
-        - If outplot = Ture --> output parameters will be 3.
-        - If outplot = False --> output parameters will be 2.
+        - The output parameters need to define either 4 or 3 depending on outplot option.
+        - If outplot = True --> output parameters will be 4.
+        - If outplot = False --> output parameters will be 3.
+        - Exporting the standardized parameters is done in the notebook.
     """    
 
     print(f"=== Processing ===\n[Data preparation for {model_method} model]")
@@ -290,9 +277,9 @@ def prepare_training_set(
         X_data = X.reindex(y_data.index) #Equal range to dependence variable
         if outplot:
             fig = plot_dep_var(y, y_data, model_method)
-            return X_data, y_data, fig
+            return X_data, y_data, None, fig
         else:
-            return X_data, y_data
+            return X_data, y_data, None
     
     else:
 
@@ -310,9 +297,9 @@ def prepare_training_set(
             y_data = logit(y) #Logit will preserve expit output range (0-1) as %PD
             if outplot:
                 fig = plot_dep_var(y, y_data, model_method)
-                return X_data, y_data, fig
+                return X_data, y_data, None, fig
             else:
-                return X_data, y_data
+                return X_data, y_data, None
 
         elif model_method == "CF":
             cf = pd.Series(norm.ppf(y), index = y.index, name = y.name) #Convert to Cycle Factor (CF)
@@ -328,27 +315,21 @@ def prepare_training_set(
             y_data = (cf - mean_cf) / std_cf
             X_data = (X_data - mean_X) / std_X
 
-            # Save standardized parameters     
-            stadardized_params = pd.DataFrame(
+            # Standardized parameters (exported in the notebook)
+            standardized_params = pd.DataFrame(
                 {
                     "mean": mean_X,
                     "std": std_X,
                 }
             )
-            stadardized_params.loc["Dependence_Variable", ["mean", "std"]] = [mean_cf, std_cf] #Add CF parameters
-            stadardized_params.index.name = "Variables"
-            filename = "standardized_params"
-            stadardized_params.to_parquet(
-                f"../model/{filename}.parquet",
-                engine = 'pyarrow'
-                )
-            print(f"[INFO]: Export - '../model/{filename}.parquet'")
+            standardized_params.loc["Dependence_Variable", ["mean", "std"]] = [mean_cf, std_cf] #Add CF parameters
+            standardized_params.index.name = "Variables"
 
             if outplot:
                 fig = plot_dep_var(y, y_data, model_method)
-                return X_data, y_data, fig
+                return X_data, y_data, standardized_params, fig
             else:
-                return X_data, y_data
+                return X_data, y_data, standardized_params
 
         else:
             return print("[WARN]: model_method must be 'Logit', 'CF' or 'CCI'")
@@ -375,7 +356,7 @@ def single_regression(
             1) p-value significant.
             2) Predictive power of R-Square more than 50%.
             3) An intuitive relationship between the MEVs and dependence variable where the expected sign is predefined.
-               Either sign (0) with p-value significant and more than 50% R-Sqaure are allowed.
+               Either sign (0) with p-value significant and more than 50% R-Square are allowed.
 
     Args:
         X (pd.DataFrame)        : The transformed MEV(s) Data.
@@ -393,7 +374,7 @@ def single_regression(
 
     Notes:
         - The output parameters need to define either 2 or 1 depending on outplot option.
-        - If outplot = Ture --> output parameters will be 2.
+        - If outplot = True --> output parameters will be 2.
         - If outplot = False --> output parameters will be 1.
     """    
 
@@ -503,7 +484,7 @@ def multivariate_selection(
 
     Notes:
         - The output parameters need to define either 2 or 1 depending on outplot option.
-        - If outplot = Ture --> output parameters will be 2.
+        - If outplot = True --> output parameters will be 2.
         - If outplot = False --> output parameters will be 1.
     """
 
@@ -516,39 +497,39 @@ def multivariate_selection(
     data = X[passed_vars]
     cluster_opt = VarClusHi_Opt(data, maxeigval2 = 1, maxclus = None)
     cluster_opt.varclus()
-    clsuter_df = cluster_opt.rsquare
-    clsuter_df["Cluster"] += 1 #Make cluster index start from 1
+    cluster_df = cluster_opt.rsquare
+    cluster_df["Cluster"] += 1 #Make cluster index start from 1
 
-    # Mapping R-Sqaure for selection
+    # Mapping R-Square for selection
     r2_map = univariate_result.set_index(mev_col)["r2"].to_dict()
-    clsuter_df["r2"] = clsuter_df["Variable"].map(r2_map)
+    cluster_df["r2"] = cluster_df["Variable"].map(r2_map)
 
     # Mapping group for combination
     group_map = group.set_index(mev_col)[group_col].to_dict()
-    clsuter_df[group_col] = clsuter_df["Variable"].map(group_map)
+    cluster_df[group_col] = cluster_df["Variable"].map(group_map)
 
     # Sorting
-    g = clsuter_df.groupby("Cluster", sort = False)
+    g = cluster_df.groupby("Cluster", sort = False)
 
-    # R-Sqaure ratio (Low --> high)
-    clsuter_df["r2_ratio_rank"] = g["RS_Ratio"].rank(
+    # R-Square ratio (Low --> high)
+    cluster_df["r2_ratio_rank"] = g["RS_Ratio"].rank(
         method = "first",
         ascending = True   
     )
 
-    # R-Sqaure (High --> low)
-    clsuter_df["r2_rank"] = g["r2"].rank(
+    # R-Square (High --> low)
+    cluster_df["r2_rank"] = g["r2"].rank(
         method = "first",
         ascending = False
     )
 
     # Selection
-    clsuter_df["pass"] = (
-        (clsuter_df["r2_ratio_rank"] <= n_select) |
-        (clsuter_df["r2_rank"] <= n_select)
+    cluster_df["pass"] = (
+        (cluster_df["r2_ratio_rank"] <= n_select) |
+        (cluster_df["r2_rank"] <= n_select)
     )
 
-    passed_vars = clsuter_df[clsuter_df["pass"] == True][["Variable", group_col, "Cluster"]].values.tolist()
+    passed_vars = cluster_df[cluster_df["pass"] == True][["Variable", group_col, "Cluster"]].values.tolist()
 
     print(f"=== Result ===\nNumber of passed variables: {len(passed_vars)}")
 
@@ -556,7 +537,7 @@ def multivariate_selection(
         return passed_vars
     
     else:
-        fig = plot_cluster_timeseries(X, clsuter_df)
+        fig = plot_cluster_timeseries(X, cluster_df)
         return passed_vars, fig
 
 # All possible combinations
@@ -648,7 +629,7 @@ def run_fwl_model(
     y_train: pd.Series,
     sign: pd.DataFrame,
     model_method: str,
-    config_threhold: dict,
+    config_threshold: dict,
     std_params: pd.DataFrame = None    
 ) -> tuple[str, callable, pd.DataFrame]:
     
@@ -680,7 +661,7 @@ def run_fwl_model(
                                                 2) model_method = "CF" --> Inverse CF and compute %ODR vs %predicted ODR.
                                                 If model_method = "CF", the std_params must input as pd.DataFrame
                                                 3) model_method = "CCI" --> CCI vs predicted CCI.
-        config_threhold (dict)                  : The pre-set threshold for model misspecification.
+        config_threshold (dict)                  : The pre-set threshold for model misspecification.
         std_params (pd.DataFrame, optional)     : The data table contained standardisation parameters.
                                                 If None, the model_method must be "Logit" or "CCI".
 
@@ -703,24 +684,24 @@ def run_fwl_model(
     p_values = np.array(model.pvalues)
     if model_method == "CF":
         p_values[0] = 0
-    if np.any(p_values > config_threhold["p_value"]):
+    if np.any(p_values > config_threshold["p_value"]):
         return None, None, None
     
     # Adjusted R-Square
-    if model.rsquared_adj < config_threhold["adj_r2"]:
+    if model.rsquared_adj < config_threshold["adj_r2"]:
         return None, None, None
     
-    # Normaility
-    if and_dar_test(model.resid) <= config_threhold["normality"]:
+    # Normality
+    if and_dar_test(model.resid) <= config_threshold["normality"]:
         return None, None, None
 
-    # Staionary
-    if adf_test(model.resid) > config_threhold["stationary"]:
+    # Stationary
+    if adf_test(model.resid) > config_threshold["stationary"]:
         return None, None, None
     
     # VIF
     vif = np.array(vif_test(model.model.exog))
-    if np.any(vif >= config_threhold["vif"]):
+    if np.any(vif >= config_threshold["vif"]):
         return None, None, None
 
     # HAC Adjustment for overcome heteroscedasticity and autocorrelation issues
@@ -730,7 +711,7 @@ def run_fwl_model(
     if model_method == "CF":
         hac_p_values[0] = 0
 
-    if np.any(hac_p_values > config_threhold["p_value"]):
+    if np.any(hac_p_values > config_threshold["p_value"]):
         return None, None, None
 
     # If passed all --> Full calculation
@@ -884,7 +865,7 @@ def select_models(
     Selecting all passed models.
 
     Description:
-        The model that passed all model assumpti0ons is selected as candidate models.
+        The model that passed all model assumptions is selected as candidate models.
         
     Args:
         df (pd.DataFrame)   : The summary table contained all information during development.
