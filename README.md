@@ -80,7 +80,6 @@ Row-level datasets are not stored in this repository. They are kept in the Cloud
 | R2 dataset | Description | Written by | Read by |
 |---|---|:---:|:---:|
 | `processed/behaviour_score` | Monthly loan-level transactions with delinquency bucket (`del`) | Shared dataset (outside this repo) | `01_data_preparation` |
-| `processed/emm_matrix_train` | Development sample with forward performance windows | `01_data_preparation` | `02_credit_cycle_index` |
 
 </div>
 
@@ -95,7 +94,7 @@ Small aggregated outputs (e.g. `migration_count.parquet`, `average_matrix.parque
 <img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/ttc_overview.png" />
 </p>
 
-**Empirical Migration Matrix:** A Through-the-Cycle (TTC) Migration matrix is estimated from historical loan level data by tracking grade transitions over a defined observation window. For each period, the number of transitions from grade $i$ to grade $j$ is counted and normalised by the total population starting in grade $i$. The long-run average across all periods forms the TTC matrix $\mathbf{P}_{\text{TTC}}$, with the final column representing the observed default rate per grade.
+**Empirical Migration Matrix:** A Through-the-Cycle (TTC) Migration matrix is estimated from historical loan level data by tracking grade transitions over a defined observation window. The number of transitions from grade $i$ at the observation month to grade $j$ (the worst grade over the next 12 months) is counted and pooled across all observation months, then normalised by the total population starting in grade $i$. This pooled (count-weighted) long-run matrix forms the TTC matrix $\mathbf{P}_{\text{TTC}}$, with the final column representing the observed default rate per grade.
 
 <p align="center">
 <img width="838" height="585" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/average_matrix.png" />
@@ -114,7 +113,7 @@ $$
 \min_{z_t} \sum_j \sum_i n_{t,G} \frac{\left[P_t(i,j) - \Delta\left(x_{i+1}^j, x_i^j, z_t\right)\right]^2}{\Delta\left(x_{i+1}^j, x_i^j, z_t\right)\left[1 - \Delta\left(x_{i+1}^j, x_i^j, z_t\right)\right]}
 $$
 
-The transition probabilities are expressed as threshold crossings of a standard normal distribution (Belkin, Suchower & Forest, 1998). For each period $t$, the CCI ($Z_t$) and asset correlation ($\rho$) are jointly estimated by minimising the weighted squared error between observed and model implied migration probabilities, subject to the constraint $\text{std}(\{Z_t\}) = 1$.
+The transition probabilities are expressed as threshold crossings of a standard normal distribution (Belkin, Suchower & Forest, 1998). The monthly CCI series ($Z_t$) and a single asset correlation ($\rho$) for all periods are jointly estimated by minimising the weighted squared error between the observed monthly migration matrices and the model implied migration probabilities, where the weight $n_{t,G}$ is the number of accounts starting in each grade, subject to the constraint $\text{std}(\{Z_t\}) = 1$. A higher CCI indicates better credit conditions (lower migration to default), therefore the expected signs of the MEV(s) in the forward-looking model are reversed relative to an ODR model.
 
 <p align="center">
 <img width="989" height="593" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/historical_cci.png" />
@@ -123,7 +122,7 @@ The transition probabilities are expressed as threshold crossings of a standard 
 ### 2. Forward-looking Model
 The forward-looking model finds the relationship between the Credit Cycle Index (CCI, Z-Index) and macroeconomic variables (MEV). It is implemented in `03_fwl_model`: MEV transformation, univariate analysis, variable clustering, all possible combinations of up to 3 MEV(s), and multiple linear regression with model assumption testing. The process is similar to an ODR model, with the dependent variable changed from ODR to CCI. Refer to [this repository](https://github.com/naenumtou/pd_cohort_model/blob/main/README.md#2-forward-looking-model) for the details of the forward-looking model consideration.
 
-The candidate models must pass the in-sample back-testing (exceed rate) and the out-of-sample back-testing (breach rate <= 40%). The out-of-sample test uses a rolling window: the training window is fixed at half of the data and rolls forward by 1 month, and each round tests the next 12 months.
+The candidate models must pass the in-sample back-testing (exceed rate <= 25%) and the out-of-sample back-testing (breach rate <= 40%). The out-of-sample test uses a rolling window: the training window is fixed at half of the data and rolls forward by 1 month, and each round tests the next 12 months.
 
 #### 2.1 Model Back-testing
 The model back-testing of actual CCI and predicted CCI from the regression model have been displayed in the following section. The visualisation of model back-testing in the following:
