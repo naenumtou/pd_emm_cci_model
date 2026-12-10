@@ -12,7 +12,7 @@
 This repository implements a **migration matrix-based Probability of Default (PD)** model aligned with IFRS 9 Expected Credit Loss (ECL) requirements. The model estimates an **Empirical Migration Matrix (EMM)** from historical loan-level data and applies a **Credit Cycle Index (CCI)** derived from the Vasicek (1987) single factor framework to condition the Through-the-Cycle (TTC) matrix into a Point-in-Time (PiT) matrix using forecast macroeconomic variables. The resulting **PD term structures** are suitable for Stage 1, Stage 2, and lifetime ECL calculation.
 
 <p align="center">
-<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="https://github.com/user-attachments/assets/20c9f374-a844-45a5-ba3e-8e9f30ed4ed1" />
+<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/overview.png" />
 </p>
 
 ## Overview
@@ -58,7 +58,13 @@ pd_emm_cci_model/
 │   └── raw/
 │       └── mev_data.csv
 ├── images/                                        #Figures exported from notebooks
+│   ├── overview.png
+│   ├── ttc_overview.png
+│   ├── average_matrix.png
+│   ├── cci_overview.png
+│   ├── historical_cci.png
 │   ├── fwl_backtest.png
+│   ├── lifetime_overview.png
 │   └── lifetime_pd_term_structure.png
 ├── CLAUDE.md                                      #Data storage guidelines
 ├── LICENSE
@@ -86,18 +92,18 @@ Small aggregated outputs (e.g. `migration_count.parquet`, `average_matrix.parque
 
 #### 1.1 Empirical Migration Matrix (TTC)
 <p align="center">
-<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="https://github.com/user-attachments/assets/a6388850-e891-42ac-a696-c6409f8a1a9e" />
+<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/ttc_overview.png" />
 </p>
 
 **Empirical Migration Matrix:** A Through-the-Cycle (TTC) Migration matrix is estimated from historical loan level data by tracking grade transitions over a defined observation window. For each period, the number of transitions from grade $i$ to grade $j$ is counted and normalised by the total population starting in grade $i$. The long-run average across all periods forms the TTC matrix $\mathbf{P}_{\text{TTC}}$, with the final column representing the observed default rate per grade.
 
 <p align="center">
-<img width="838" height="585" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="https://github.com/user-attachments/assets/b33b9451-c83f-44ff-831d-66fa38fd7ff1" />
+<img width="838" height="585" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/average_matrix.png" />
 </p>
 
 #### 1.2 Credit Cycle Index
 <p align="center">
-<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="https://github.com/user-attachments/assets/465f0b6f-95d8-4bfe-8c71-9b54643acff7" />
+<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/cci_overview.png" />
 </p>
 
 **CCI Model:** The Credit Cycle Index is estimated by fitting a time-varying Z-Score to each period's observed migration matrix. Based on the Vasicek (1987) single-factor model:
@@ -111,7 +117,7 @@ $$
 The transition probabilities are expressed as threshold crossings of a standard normal distribution (Belkin, Suchower & Forest, 1998). For each period $t$, the CCI ($Z_t$) and asset correlation ($\rho$) are jointly estimated by minimising the weighted squared error between observed and model implied migration probabilities, subject to the constraint $\text{std}(\{Z_t\}) = 1$.
 
 <p align="center">
-<img width="989" height="593" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="https://github.com/user-attachments/assets/c8359005-8fb0-4238-bdcd-cdbf3141a19c" />
+<img width="989" height="593" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/historical_cci.png" />
 </p>
 
 ### 2. Forward-looking Model
@@ -134,7 +140,7 @@ The model back-testing of actual CCI and predicted CCI from the regression model
 $$ P_t(i,j) = \Phi\left(\frac{x_{i+1}^j - \sqrt{\rho}\, \hat{z_t}}{\sqrt{1 - \rho}}\right) - \Phi\left(\frac{x_i^j - \sqrt{\rho}\, \hat{z_t}}{\sqrt{1 - \rho}}\right) $$
 
 <p align="center">
-<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="https://github.com/user-attachments/assets/9ecee832-a2f1-4597-8b24-a4f3ba1a1fc9" />
+<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD Model ด้วย transition matrix แบบ credit cycle index ตั้งแต่ต้นจนจบ" src="images/lifetime_overview.png" />
 </p>
 
 The cumulative multi-periods of PD Term structures are derived by chaining:
