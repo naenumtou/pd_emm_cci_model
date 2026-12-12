@@ -122,7 +122,7 @@ The transition probabilities are expressed as threshold crossings of a standard 
 ### 2. Forward-looking Model
 The forward-looking model finds the relationship between the Credit Cycle Index (CCI, Z-Index) and macroeconomic variables (MEV). It is implemented in `03_fwl_model`: MEV transformation, univariate analysis, variable clustering, all possible combinations of up to 3 MEV(s), and multiple linear regression with model assumption testing. The process is similar to an ODR model, with the dependent variable changed from ODR to CCI. Refer to [this repository](https://github.com/naenumtou/pd_cohort_model/blob/main/README.md#2-forward-looking-model) for the details of the forward-looking model consideration.
 
-The candidate models must pass the in-sample back-testing (exceed rate <= 25%) and the out-of-sample back-testing (breach rate <= 40%). The out-of-sample test uses a rolling window: the training window is fixed at half of the data and rolls forward by 1 month, and each round tests the next 12 months.
+Residual stationarity is tested with the Engle-Granger cointegration test (ADF statistic on the residuals with MacKinnon p-value, p-value <= 0.1). The candidate models must pass the in-sample back-testing (exceed rate <= 25%) and the out-of-sample back-testing (breach rate <= 40%). The out-of-sample test uses a rolling window: the training window is fixed at half of the data and rolls forward by 1 month, and each round tests the next 12 months.
 
 #### 2.1 Model Back-testing
 The model back-testing of actual CCI and predicted CCI from the regression model have been displayed in the following section. The visualisation of model back-testing in the following:
